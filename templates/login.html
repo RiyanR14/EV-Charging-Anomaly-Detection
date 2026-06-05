@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>EV Anomaly AI — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1e;--bg2:#111827;--bg3:#1a2235;
+  --border:#1e2d45;--border2:#2a3f5f;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --accent:#3b82f6;--green:#22c55e;--red:#ef4444;
+  --font:'Space Grotesk',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);}
+
+body{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;padding:20px;
+  background:
+    radial-gradient(ellipse at 20% 50%,rgba(59,130,246,.08) 0%,transparent 60%),
+    radial-gradient(ellipse at 80% 20%,rgba(34,197,94,.06) 0%,transparent 60%),
+    #0a0f1e;
+}
+
+.login-card{
+  width:100%;max-width:440px;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:18px;padding:40px;
+  box-shadow:0 24px 64px rgba(0,0,0,.5);
+  animation:fadeUp .4s cubic-bezier(.4,0,.2,1) both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+.login-brand{display:flex;align-items:center;gap:14px;margin-bottom:32px;}
+.login-icon{
+  width:48px;height:48px;
+  background:linear-gradient(135deg,#1e3a5f,#0f6e56);
+  border-radius:12px;display:flex;align-items:center;
+  justify-content:center;font-size:1.5rem;flex-shrink:0;
+}
+.login-brand-title{font-weight:700;font-size:1.1rem;}
+.login-brand-sub{font-size:.75rem;color:var(--text3);margin-top:2px;}
+
+.login-heading{font-size:1.4rem;font-weight:700;margin-bottom:6px;}
+.login-sub{font-size:.85rem;color:var(--text2);margin-bottom:28px;}
+
+.form-group{margin-bottom:18px;}
+.form-group label{
+  display:block;font-size:.82rem;color:var(--text2);
+  font-weight:500;margin-bottom:7px;
+}
+.form-input{
+  width:100%;padding:11px 14px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:9px;color:var(--text);
+  font-size:.9rem;font-family:var(--font);
+  transition:border-color .2s,box-shadow .2s;
+}
+.form-input:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(59,130,246,.15);
+}
+.form-input::placeholder{color:var(--text3);}
+
+.login-btn{
+  width:100%;padding:12px;margin-top:8px;
+  background:var(--accent);color:#fff;border:none;
+  border-radius:9px;font-size:.95rem;font-weight:600;
+  font-family:var(--font);cursor:pointer;
+  transition:background .2s,transform .15s,box-shadow .2s;
+}
+.login-btn:hover{background:#2563eb;transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,.35);}
+.login-btn:active{transform:translateY(0);}
+
+.error-box{
+  background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
+  border-radius:8px;padding:10px 14px;margin-bottom:20px;
+  font-size:.85rem;color:#fca5a5;display:flex;align-items:center;gap:8px;
+  animation:shake .3s ease;
+}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+.demo-creds{
+  margin-top:24px;padding:14px;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;font-size:.8rem;
+}
+.demo-creds-title{font-weight:600;margin-bottom:8px;color:var(--text2);}
+.cred-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);color:var(--text2);}
+.cred-row:last-child{border-bottom:none;}
+.cred-row code{font-family:var(--mono);color:var(--accent2);font-size:.78rem;}
+
+.login-footer{
+  margin-top:28px;text-align:center;
+  font-size:.75rem;color:var(--text3);
+}
+</style>
+</head>
+<body>
+<div class="login-card">
+  <div class="login-brand">
+    <div class="login-icon">⚡</div>
+    <div>
+      <div class="login-brand-title">EV Anomaly AI</div>
+      <div class="login-brand-sub">IoT Fault Detection System</div>
+    </div>
+  </div>
+
+  <h1 class="login-heading">Sign in</h1>
+  <p class="login-sub">Access the EV Charging Station monitoring dashboard.</p>
+
+  {% if error %}
+  <div class="error-box">⚠️ {{ error }}</div>
+  {% endif %}
+
+  <form method="POST" action="/login">
+    <div class="form-group">
+      <label for="username">Username</label>
+      <input class="form-input" type="text" id="username" name="username"
+             placeholder="Enter your username" autocomplete="username" autofocus required>
+    </div>
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input class="form-input" type="password" id="password" name="password"
+             placeholder="Enter your password" autocomplete="current-password" required>
+    </div>
+    <button class="login-btn" type="submit">Sign in →</button>
+  </form>
+
+  <div class="demo-creds">
+    <div class="demo-creds-title">🔑 Demo Credentials</div>
+    <div class="cred-row"><span>Admin</span><code>admin / ev2024admin</code></div>
+    <div class="cred-row"><span>Team members</span><code>riyan · ganesh · surya / srm2024</code></div>
+  </div>
+
+  <div class="login-footer">
+    SRM IST Vadapalani · EV Anomaly Detection Project · 2024
+  </div>
+</div>
+</body>
+</html>

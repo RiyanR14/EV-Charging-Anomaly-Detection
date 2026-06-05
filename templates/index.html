@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EV Anomaly AI — Charging Station Fault Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">⚡</div>
+    <div>
+      <div class="brand-title">EV Anomaly AI</div>
+      <div class="brand-sub">IoT Fault Detection</div>
+    </div>
+  </div>
+
+  <div class="sidebar-status" id="sidebarStatus">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Connecting…</span>
+  </div>
+
+  <div class="nav-section-label">NAVIGATION</div>
+  <ul class="nav-list">
+    <li><a href="#" class="nav-link active" data-page="home">🌐 <span>Home</span></a></li>
+    <li><a href="#" class="nav-link" data-page="iotlive">🛰️ <span>IoT-Live</span></a></li>
+    <li><a href="#" class="nav-link" data-page="live">📡 <span>Live Simulation</span></a></li>
+    <li><a href="#" class="nav-link" data-page="analyze">📂 <span>CSV Analysis</span></a></li>
+    <li><a href="#" class="nav-link" data-page="stations">🏢 <span>Multi-Station</span></a></li>
+    <li><a href="#" class="nav-link" data-page="metrics">📊 <span>Model Metrics</span></a></li>
+    <li><a href="#" class="nav-link" data-page="timeline">📅 <span>History Timeline</span></a></li>
+    <li><a href="#" class="nav-link" data-page="alerts">🔔 <span>Alert Centre</span></a></li>
+    <li><a href="#" class="nav-link" data-page="report">📄 <span>PDF Report</span></a></li>
+    <li><a href="#" class="nav-link" data-page="settings">⚙️ <span>Settings</span></a></li>
+  </ul>
+
+  <div class="sidebar-footer">
+    <div class="team-names">Riyan R · Ganesh Krishna D · Surya T S</div>
+    <div class="team-sub">Guide: Dr. Priti Rishi</div>
+    <div class="team-sub">SRM IST Vadapalani</div>
+    <a href="/logout" class="logout-btn" style="margin-top:10px;display:flex;align-items:center;gap:7px;
+       font-size:.78rem;color:var(--text3);text-decoration:none;padding:6px 4px;border-radius:6px;
+       transition:color .2s,background .2s" onmouseover="this.style.color='var(--red)';this.style.background='rgba(239,68,68,.08)'"
+       onmouseout="this.style.color='';this.style.background=''">
+      <span>🚪</span> Sign out
+    </a>
+  </div>
+</nav>
+
+<!-- ── Main ─────────────────────────────────────────────────────────────── -->
+<main class="main" id="mainContent">
+
+  <header class="topbar">
+    <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-title" id="topbarTitle">Home</div>
+    <div class="topbar-right" style="display:flex;align-items:center;gap:8px">
+      <button class="topbar-icon-btn" id="notifBtn" onclick="requestNotifications()" title="Enable notifications">🔔</button>
+      <button class="topbar-icon-btn" onclick="toggleTheme()" id="themeBtn" title="Toggle light/dark mode">🌓</button>
+      <button class="topbar-icon-btn" onclick="showShortcuts()" title="Keyboard shortcuts (?)">⌨️</button>
+      <span class="model-badge" id="modelBadge">⏳ Loading</span>
+    </div>
+  </header>
+
+  <!-- ── Keyboard shortcuts modal ──────────────────────────────────────────── -->
+  <div class="modal-overlay" id="shortcutsModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" style="max-width:480px">
+      <button class="modal-close" onclick="document.getElementById('shortcutsModal').classList.remove('open')">✕</button>
+      <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:18px">⌨️ Keyboard Shortcuts</h2>
+      <div class="shortcuts-grid">
+        <div class="shortcut-row"><kbd>?</kbd><span>Show this help</span></div>
+        <div class="shortcut-row"><kbd>K</kbd><span>Toggle live simulation start/stop</span></div>
+        <div class="shortcut-row"><kbd>R</kbd><span>Refresh current page data</span></div>
+        <div class="shortcut-row"><kbd>1</kbd><span>Go to Home</span></div>
+        <div class="shortcut-row"><kbd>2</kbd><span>Go to Live Simulation</span></div>
+        <div class="shortcut-row"><kbd>3</kbd><span>Go to CSV Analysis</span></div>
+        <div class="shortcut-row"><kbd>4</kbd><span>Go to Multi-Station</span></div>
+        <div class="shortcut-row"><kbd>5</kbd><span>Go to Model Metrics</span></div>
+        <div class="shortcut-row"><kbd>6</kbd><span>Go to Fault Simulator</span></div>
+        <div class="shortcut-row"><kbd>7</kbd><span>Go to History Timeline</span></div>
+        <div class="shortcut-row"><kbd>8</kbd><span>Go to Alert Centre</span></div>
+        <div class="shortcut-row"><kbd>Esc</kbd><span>Close any modal</span></div>
+        <div class="shortcut-row"><kbd>D</kbd><span>Toggle dark / light mode</span></div>
+        <div class="shortcut-row"><kbd>N</kbd><span>Request browser notifications</span></div>
+      </div>
+      <p class="muted" style="margin-top:16px;font-size:.78rem">Shortcuts are disabled when typing in an input field.</p>
+    </div>
+  </div>
+
+  <!-- ══ HOME ══════════════════════════════════════════════════════════════ -->
+  <section class="page active" id="page-home">
+    <div class="hero">
+      <div class="hero-glow"></div>
+      <div class="hero-content">
+        <div class="hero-icon">⚡</div>
+        <h1>EV Charging Station<br>Anomaly Detection</h1>
+        <p>Real-time AI-powered fault detection for IoT-enabled EV charging infrastructure — LSTM Autoencoder + Random Forest hybrid</p>
+        <div class="hero-badges">
+          <span class="badge badge-green">✅ 90%+ Accuracy</span>
+          <span class="badge badge-blue">🧠 LSTM + RF</span>
+          <span class="badge badge-orange">⚡ 4 Fault Types</span>
+          <span class="badge badge-purple">🏢 Multi-Station</span>
+        </div>
+        <button class="btn-hero" onclick="navigate('live')">Launch Dashboard →</button>
+      </div>
+    </div>
+
+    <div class="section-grid-4">
+      <div class="feature-card"><div class="feature-icon">🧠</div><div class="feature-title">Hybrid AI Pipeline</div><div class="feature-desc">LSTM Autoencoder extracts temporal features. Random Forest classifies with 90%+ precision.</div></div>
+      <div class="feature-card"><div class="feature-icon">⚡</div><div class="feature-title">4 Fault Types</div><div class="feature-desc">Detects Overcurrent, Overheating, Power Theft, and Connector Failure in real time.</div></div>
+      <div class="feature-card"><div class="feature-icon">🏢</div><div class="feature-title">Multi-Station</div><div class="feature-desc">Monitor and compare multiple EV stations. Add via CSV upload or auto-generate.</div></div>
+      <div class="feature-card"><div class="feature-icon">📄</div><div class="feature-title">PDF Reports</div><div class="feature-desc">One-click professional PDF report with severity analysis and maintenance recommendations.</div></div>
+    </div>
+
+    <div class="section-card">
+      <h2 class="section-title">🔬 AI Pipeline</h2>
+      <div class="pipeline">
+        <div class="pipeline-step" style="--c:#3b82f6"><div class="step-num">1</div><div class="step-title">Data Acquisition</div><div class="step-desc">Voltage, current, temperature & power sensor streams</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step" style="--c:#8b5cf6"><div class="step-num">2</div><div class="step-title">LSTM Autoencoder</div><div class="step-desc">Learns normal patterns. Anomalies produce high reconstruction error</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step" style="--c:#f97316"><div class="step-num">3</div><div class="step-title">Feature Extraction</div><div class="step-desc">7 features: overall MSE, per-sensor MSE ×4, max error, MAE</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step" style="--c:#22c55e"><div class="step-num">4</div><div class="step-title">RF Classification</div><div class="step-desc">Random Forest classifies error signatures into fault types</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step" style="--c:#ef4444"><div class="step-num">5</div><div class="step-title">Severity Alert</div><div class="step-desc">CRITICAL / WARNING / INFO alerts with actions</div></div>
+      </div>
+    </div>
+
+    <div class="section-grid-4">
+      <div class="sdg-card" style="--c:#f5a623"><div class="sdg-num">7</div><div class="sdg-title">Affordable & Clean Energy</div></div>
+      <div class="sdg-card" style="--c:#e5243b"><div class="sdg-num">9</div><div class="sdg-title">Industry & Infrastructure</div></div>
+      <div class="sdg-card" style="--c:#fd9d24"><div class="sdg-num">11</div><div class="sdg-title">Sustainable Cities</div></div>
+      <div class="sdg-card" style="--c:#bf8b2e"><div class="sdg-num">12</div><div class="sdg-title">Responsible Consumption</div></div>
+    </div>
+  </section>
+
+  <!-- ══ IOT-LIVE ════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-iotlive">
+    <div class="page-header">
+      <h1>🛰️ IoT-Live — Device 412</h1>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="live-pill" id="iotLivePill"></span>
+        <button class="btn-primary" id="iotStartBtn" onclick="toggleIoTLive()">▶ Start</button>
+        <button class="btn-secondary" onclick="resetIoTLive()">🗑 Reset</button>
+        <button class="btn-ghost-sm" onclick="iotDebug()" title="Inspect raw IoT cloud response">🔍 Debug</button>
+      </div>
+    </div>
+
+    <!-- Warning banner (shown when server flags implausible values) -->
+    <div id="iotWarnBanner" style="display:none;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.35);
+      border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:.83rem;color:#fdba74;line-height:1.6"></div>
+
+    <!-- Device info bar -->
+    <div id="iotDeviceBar" style="
+      background:var(--bg2);border:1px solid var(--border);border-radius:10px;
+      padding:10px 18px;margin-bottom:18px;font-size:.82rem;
+      font-family:var(--mono);color:var(--text2);display:flex;align-items:center;gap:10px;
+      min-height:42px;">
+      <span style="color:var(--text3)">🔌</span>
+      <span id="iotDeviceLabel">Waiting for data…</span>
+    </div>
+
+    <!-- Debug box (auto-shown on error / clicking Debug button) -->
+    <div id="iotDebugBox" style="display:none;background:var(--bg3);border:1px solid var(--border2);
+      border-radius:10px;padding:14px 18px;margin-bottom:18px;font-size:.82rem;
+      color:var(--text2);line-height:1.7;overflow-x:auto"></div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid" style="margin-bottom:18px">
+      <div class="kpi-card">
+        <div class="kpi-val" id="iot-kv-v" style="color:var(--accent)">—</div>
+        <div class="kpi-lbl">Voltage (V)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val" id="iot-kv-a" style="color:var(--green)">—</div>
+        <div class="kpi-lbl">Current (A)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val" id="iot-kv-t" style="color:var(--orange)">—</div>
+        <div class="kpi-lbl">Temperature (°C)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val" id="iot-kv-p" style="color:#a855f7">—</div>
+        <div class="kpi-lbl">Power (kW)</div>
+      </div>
+    </div>
+
+    <!-- Live chart -->
+    <div class="section-card" style="margin-bottom:18px">
+      <div class="section-title-row" style="margin-bottom:12px">
+        <h3 class="section-title">📈 Live Sensor Feed</h3>
+        <span style="font-size:.75rem;color:var(--text3);font-family:var(--mono)" id="iotLastUpdated"></span>
+      </div>
+      <canvas id="iotChart" height="110"></canvas>
+    </div>
+
+    <!-- ── ML Visualisation Row ── -->
+    <div class="chart-grid-2" style="margin-bottom:18px">
+      <!-- Anomaly Gauge -->
+      <div class="section-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 18px">
+        <h3 class="section-title" style="width:100%;margin-bottom:16px">🤖 ML Anomaly Rate</h3>
+        <div style="position:relative;width:200px;height:200px">
+          <canvas id="iotGaugeCanvas" width="200" height="200"></canvas>
+          <div id="iotGaugeCenter" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-45%);text-align:center;pointer-events:none">
+            <div id="iotGaugePct" style="font-size:2rem;font-weight:700;font-family:var(--mono);color:var(--green);line-height:1">0%</div>
+            <div style="font-size:.72rem;color:var(--text3);margin-top:2px">anomaly rate</div>
+            <div id="iotGaugeCount" style="font-size:.78rem;color:var(--text2);margin-top:4px">0 / 0 ticks</div>
+          </div>
+        </div>
+        <div id="iotGaugeStatus" style="margin-top:12px;font-size:.82rem;font-weight:600;color:var(--green)">✅ System Normal</div>
+        <div style="display:flex;gap:16px;margin-top:10px;font-size:.75rem;color:var(--text3)">
+          <span><span style="color:#22c55e">●</span> Normal (&lt;20%)</span>
+          <span><span style="color:#f59e0b">●</span> Warning (20–50%)</span>
+          <span><span style="color:#ef4444">●</span> Critical (&gt;50%)</span>
+        </div>
+      </div>
+
+      <!-- LSTM Reconstruction Error Chart -->
+      <div class="section-card">
+        <div class="section-title-row" style="margin-bottom:12px">
+          <h3 class="section-title">🧠 LSTM Reconstruction Error</h3>
+          <span style="font-size:.72rem;color:var(--text3);font-family:var(--mono)">Live ML signal</span>
+        </div>
+        <div style="font-size:.75rem;color:var(--text3);margin-bottom:10px;line-height:1.5">
+          Autoencoder reconstruction error per reading. Spikes above the
+          <span style="color:#f97316;font-weight:600">threshold</span> indicate anomalous patterns
+          detected by the LSTM model.
+        </div>
+        <canvas id="iotReconChart" height="140"></canvas>
+        <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:.75rem">
+          <span style="color:var(--text3)">Current error: <span id="iotReconCurrent" style="color:var(--accent);font-family:var(--mono);font-weight:600">—</span></span>
+          <span style="color:var(--text3)">Threshold: <span id="iotReconThreshold" style="color:#f97316;font-family:var(--mono);font-weight:600">—</span></span>
+          <span style="color:var(--text3)">Status: <span id="iotReconStatus" style="font-weight:600">—</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats + Alert feed row -->
+    <div class="chart-grid-2">
+      <!-- Rolling stats -->
+      <div class="section-card">
+        <h3 class="section-title">📊 Session Statistics</h3>
+        <table class="data-table" style="margin-top:8px">
+          <thead><tr><th>Sensor</th><th>Min</th><th>Max</th><th>Avg</th></tr></thead>
+          <tbody id="iotStatsTable">
+            <tr><td colspan="4" class="muted" style="text-align:center;padding:16px">No data yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Alert feed -->
+      <div class="section-card">
+        <div class="section-title-row">
+          <h3 class="section-title">🚨 IoT Alert Feed</h3>
+          <button class="btn-ghost-sm" onclick="exportIoTAlerts()">⬇ Export</button>
+        </div>
+        <div id="iotAlertFeed" style="margin-top:10px;max-height:260px;overflow-y:auto">
+          <p class="muted">No anomalies detected yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Calibration panel ──────────────────────────────────────────────────
+         If the Pi sends Vol:000 / Cur:000 because its read_rms() returns a raw
+         ADC count instead of a scaled float, you can correct the numbers here
+         without touching the Pi or restarting the server.
+         Formula applied server-side: real_value = parsed_int × scale + offset  -->
+    <div class="section-card" style="margin-top:18px">
+      <div class="section-title-row">
+        <h3 class="section-title">⚙️ Sensor Calibration <span style="font-size:.75rem;color:var(--text3);font-weight:400">(live — no restart needed)</span></h3>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost-sm" onclick="iotLoadCal()">↺ Reload</button>
+          <button class="btn-ghost-sm" onclick="iotResetCal()">Reset to 1×</button>
+          <button class="btn-primary"  onclick="iotSaveCal()"  style="font-size:.8rem;padding:5px 14px">💾 Save</button>
+        </div>
+      </div>
+      <p style="font-size:.78rem;color:var(--text3);margin:8px 0 14px">
+        Applied server-side as: <code style="color:var(--accent)">real = parsed × scale + offset</code>.
+        If you see Vol:000/Cur:000, the Pi sensor may not be wired to AC — these offsets cannot fix that.
+        But if values are consistently off by a known factor, set it here.
+      </p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
+        <div>
+          <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px">Voltage scale (×)</label>
+          <input id="cal_vol_scale" type="number" step="0.01" value="1"
+            style="width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border2);
+                   border-radius:7px;color:var(--text);font-size:.88rem">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px">Voltage offset (+V)</label>
+          <input id="cal_vol_offset" type="number" step="0.1" value="0"
+            style="width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border2);
+                   border-radius:7px;color:var(--text);font-size:.88rem">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px">Current scale (×)</label>
+          <input id="cal_cur_scale" type="number" step="0.001" value="1"
+            style="width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border2);
+                   border-radius:7px;color:var(--text);font-size:.88rem">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px">Current offset (+A)</label>
+          <input id="cal_cur_offset" type="number" step="0.01" value="0"
+            style="width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border2);
+                   border-radius:7px;color:var(--text);font-size:.88rem">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:var(--text2);display:block;margin-bottom:4px">Temp offset (+°C)</label>
+          <input id="cal_temp_offset" type="number" step="0.1" value="0"
+            style="width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border2);
+                   border-radius:7px;color:var(--text);font-size:.88rem">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ LIVE ══════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-live">
+    <div class="page-header"><h1>📡 Live Simulation</h1></div>
+
+    <!-- ── Sub-tab bar ──────────────────────────────────────────────────────── -->
+    <div class="tab-bar" id="liveTabBar">
+      <button class="tab-btn active" onclick="switchLiveTab('monitor',this)">📡 Live Monitor</button>
+      <button class="tab-btn"        onclick="switchLiveTab('simulator',this)">🧪 Fault Simulator</button>
+    </div>
+
+    <!-- ══ TAB 1: Live Monitor ════════════════════════════════════════════════ -->
+    <div class="tab-pane active" id="live-tab-monitor">
+      <div class="controls-bar">
+        <select class="select-input" id="faultInject">
+          <option value="">Normal — no fault</option>
+          <option value="overcurrent">Inject: Overcurrent ⚡</option>
+          <option value="overheating">Inject: Overheating 🌡️</option>
+          <option value="power_theft">Inject: Power Theft 🔓</option>
+          <option value="connector_failure">Inject: Connector Failure 🔌</option>
+        </select>
+        <button class="btn-primary" id="liveStartBtn" onclick="toggleLive()">▶ Start</button>
+        <button class="btn-secondary" onclick="resetLive()">🗑 Reset</button>
+        <span class="live-pill" id="liveIndicator"></span>
+      </div>
+      <div class="kpi-grid" id="liveKpis">
+        <div class="kpi-card"><div class="kpi-val" id="kv-v">—</div><div class="kpi-lbl">Voltage (V)</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kv-a">—</div><div class="kpi-lbl">Current (A)</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kv-t">—</div><div class="kpi-lbl">Temperature (°C)</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kv-p">—</div><div class="kpi-lbl">Power (kW)</div></div>
+      </div>
+      <div class="section-card"><canvas id="liveChart" height="110"></canvas></div>
+      <div class="section-card">
+        <div class="section-title-row">
+          <h3 class="section-title">🚨 Live Alert Feed</h3>
+          <button class="btn-ghost-sm" onclick="exportAlerts()">⬇ Export</button>
+        </div>
+        <div id="liveAlerts"><p class="muted">No anomalies yet — inject a fault and press Start.</p></div>
+      </div>
+    </div>
+
+    <!-- ══ TAB 2: Fault Simulator ═════════════════════════════════════════════ -->
+    <div class="tab-pane" id="live-tab-simulator">
+      <p class="muted" style="margin-bottom:24px;font-size:.85rem">
+        Drag sliders to any sensor value and watch the AI classify it in real time. Use presets to instantly load known fault conditions.
+      </p>
+      <div class="sim-layout">
+        <!-- Sliders -->
+        <div class="section-card sim-controls">
+          <h3 class="section-title">Sensor Input</h3>
+
+          <div class="sim-slider-group">
+            <div class="sim-slider-header">
+              <span class="sim-sensor-label">⚡ Voltage</span>
+              <span class="sim-sensor-val" id="sim-v-val">400 V</span>
+            </div>
+            <input type="range" class="slider" id="sim-v" min="100" max="460" value="400" step="1"
+                   oninput="updateSimSlider('v',this.value,'V');runSimulator()">
+            <div class="slider-limits"><span>100 V</span><span>460 V</span></div>
+            <div class="sim-zone-bar" id="sim-v-zone"></div>
+          </div>
+
+          <div class="sim-slider-group">
+            <div class="sim-slider-header">
+              <span class="sim-sensor-label">🔌 Current</span>
+              <span class="sim-sensor-val" id="sim-a-val">30 A</span>
+            </div>
+            <input type="range" class="slider" id="sim-a" min="0" max="110" value="30" step="1"
+                   oninput="updateSimSlider('a',this.value,'A');runSimulator()">
+            <div class="slider-limits"><span>0 A</span><span>110 A</span></div>
+            <div class="sim-zone-bar" id="sim-a-zone"></div>
+          </div>
+
+          <div class="sim-slider-group">
+            <div class="sim-slider-header">
+              <span class="sim-sensor-label">🌡️ Temperature</span>
+              <span class="sim-sensor-val" id="sim-t-val">35 °C</span>
+            </div>
+            <input type="range" class="slider" id="sim-t" min="20" max="110" value="35" step="1"
+                   oninput="updateSimSlider('t',this.value,'°C');runSimulator()">
+            <div class="slider-limits"><span>20 °C</span><span>110 °C</span></div>
+            <div class="sim-zone-bar" id="sim-t-zone"></div>
+          </div>
+
+          <div class="sim-slider-group">
+            <div class="sim-slider-header">
+              <span class="sim-sensor-label">⚡ Power</span>
+              <span class="sim-sensor-val" id="sim-p-val">12.0 kW</span>
+            </div>
+            <input type="range" class="slider" id="sim-p" min="0" max="50" value="12" step="0.1"
+                   oninput="updateSimSlider('p',this.value,'kW');runSimulator()">
+            <div class="slider-limits"><span>0 kW</span><span>50 kW</span></div>
+            <div class="sim-zone-bar" id="sim-p-zone"></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:20px;flex-wrap:wrap;gap:8px">
+            <button class="btn-primary"   onclick="simPreset('normal')">✅ Normal</button>
+            <button class="btn-secondary" onclick="simPreset('overcurrent')">⚡ Overcurrent</button>
+            <button class="btn-secondary" onclick="simPreset('overheating')">🌡️ Overheat</button>
+            <button class="btn-secondary" onclick="simPreset('power_theft')">🔓 Power Theft</button>
+            <button class="btn-secondary" onclick="simPreset('connector_failure')">🔌 Conn. Fail</button>
+          </div>
+        </div>
+
+        <!-- Result + Radar -->
+        <div class="sim-result-panel">
+          <div class="section-card" id="simResultCard">
+            <h3 class="section-title">AI Classification</h3>
+            <div class="sim-result-main" id="simResultMain">
+              <div class="sim-result-icon" id="simIcon">🤖</div>
+              <div class="sim-result-label" id="simLabel">Move a slider to classify</div>
+              <div class="sim-result-severity" id="simSeverity"></div>
+            </div>
+            <div class="sim-result-reason" id="simReason"></div>
+            <div class="sim-threshold-checks" id="simThresholdChecks"></div>
+          </div>
+
+          <div class="section-card">
+            <h3 class="section-title">Threshold Reference</h3>
+            <table class="data-table">
+              <thead><tr><th>Fault</th><th>Condition</th><th>Severity</th></tr></thead>
+              <tbody>
+                <tr><td>Overcurrent</td><td>Current &gt; 60 A</td><td><span class="severity-pill sev-CRITICAL">CRITICAL</span></td></tr>
+                <tr><td>Overheating</td><td>Temp &gt; 65 °C</td><td><span class="severity-pill sev-CRITICAL">CRITICAL</span></td></tr>
+                <tr><td>Power Theft</td><td>Power &gt; 32 kW</td><td><span class="severity-pill sev-WARNING">WARNING</span></td></tr>
+                <tr><td>Connector Fail</td><td>Voltage &lt; 300 V</td><td><span class="severity-pill sev-WARNING">WARNING</span></td></tr>
+                <tr><td>Normal</td><td>All within range</td><td><span class="severity-pill sev-NORMAL">NORMAL</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-card">
+            <h3 class="section-title">Live Sensor Gauge</h3>
+            <canvas id="simRadarChart" height="220"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ ANALYZE ════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-analyze">
+    <div class="page-header"><h1>📂 CSV Analysis</h1></div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('csvInput').click()"
+         ondragover="event.preventDefault();this.classList.add('drag')"
+         ondragleave="this.classList.remove('drag')"
+         ondrop="handleDrop(event)">
+      <div class="upload-icon">📁</div>
+      <div class="upload-text">Drop a CSV here or click to browse</div>
+      <div class="upload-sub">Required columns: voltage, current, temperature, power</div>
+      <input type="file" id="csvInput" accept=".csv" style="display:none" onchange="analyzeCSV(this)">
+      <button class="btn-primary" onclick="event.stopPropagation();document.getElementById('csvInput').click()">Choose File</button>
+    </div>
+    <div id="analyzeResults"></div>
+  </section>
+
+  <!-- ══ STATIONS ════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-stations">
+    <div class="page-header">
+      <h1>🏢 Multi-Station Command Centre</h1>
+      <button class="btn-primary" onclick="toggleAddStation()">➕ Add Station</button>
+    </div>
+
+    <!-- Fleet war-room KPIs -->
+    <div class="fleet-kpi-bar" id="fleetKpiBar"></div>
+
+    <!-- Add station form -->
+    <div class="section-card collapsible-card" id="addStationForm" style="display:none">
+      <h3 class="section-title">Add New Station</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Station Name</label><input type="text" class="text-input" id="newStationName" placeholder="e.g. Station D — Porur"></div>
+        <div class="form-group"><label>Latitude</label><input type="number" class="text-input" id="newLat" value="13.0500" step="0.0001" placeholder="13.0500"></div>
+        <div class="form-group"><label>Longitude</label><input type="number" class="text-input" id="newLng" value="80.2100" step="0.0001" placeholder="80.2100"></div>
+        <div class="form-group"><label>Normal Readings</label><input type="number" class="text-input" id="newNNorm" value="200" min="50" max="1000"></div>
+        <div class="form-group"><label>Anomaly Readings</label><input type="number" class="text-input" id="newNAnom" value="30" min="5" max="200"></div>
+        <div class="form-group"><label>Random Seed</label><input type="number" class="text-input" id="newSeed" value="99"></div>
+      </div>
+      <div class="btn-row" style="margin-top:16px">
+        <button class="btn-primary" onclick="addStation()">Generate & Add</button>
+        <label class="btn-secondary" style="cursor:pointer">Upload CSV<input type="file" id="stationCSV" accept=".csv" style="display:none" onchange="addStationCSV()"></label>
+        <button class="btn-ghost" onclick="toggleAddStation()">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="st-grid" onclick="switchTab('st-grid',this)">🗂 Station Grid</button>
+      <button class="tab-btn" data-tab="st-map" onclick="switchTab('st-map',this);initMap()">🗺 Network Map</button>
+      <button class="tab-btn" data-tab="st-compare" onclick="switchTab('st-compare',this)">📊 Comparison</button>
+      <button class="tab-btn" data-tab="st-forecast" onclick="switchTab('st-forecast',this)">🔮 Predictive</button>
+    </div>
+
+    <!-- Grid tab -->
+    <div class="tab-pane active" id="tab-st-grid">
+      <div id="stationsContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading stations…</p></div></div>
+    </div>
+
+    <!-- Map tab -->
+    <div class="tab-pane" id="tab-st-map">
+      <div class="section-card" style="padding:0;overflow:hidden;border-radius:var(--radius-lg)">
+        <div id="stationMap" style="height:520px;width:100%;border-radius:var(--radius-lg)"></div>
+      </div>
+      <div class="section-card" style="margin-top:0">
+        <h3 class="section-title">Map Legend</h3>
+        <div style="display:flex;gap:20px;flex-wrap:wrap">
+          <span style="display:flex;align-items:center;gap:8px;font-size:.85rem"><span style="width:14px;height:14px;border-radius:50%;background:#22c55e;display:inline-block"></span>GOOD — health ≥ 80</span>
+          <span style="display:flex;align-items:center;gap:8px;font-size:.85rem"><span style="width:14px;height:14px;border-radius:50%;background:#f59e0b;display:inline-block"></span>DEGRADED — health 50–79</span>
+          <span style="display:flex;align-items:center;gap:8px;font-size:.85rem"><span style="width:14px;height:14px;border-radius:50%;background:#ef4444;display:inline-block"></span>CRITICAL — health &lt; 50</span>
+        </div>
+        <p class="muted" style="margin-top:10px">Click any marker to see station details. Pulse intensity = anomaly rate.</p>
+      </div>
+    </div>
+
+    <!-- Comparison tab -->
+    <div class="tab-pane" id="tab-st-compare">
+      <div id="stCompareContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading…</p></div></div>
+    </div>
+
+    <!-- Predictive tab -->
+    <div class="tab-pane" id="tab-st-forecast">
+      <div id="stForecastContent"><div class="spinner-wrap"><div class="spinner"></div><p>Calculating forecasts…</p></div></div>
+    </div>
+
+  </section>
+
+  <!-- Station drill-down modal -->
+  <div class="modal-overlay" id="stationModal" onclick="closeStationModal(event)">
+    <div class="modal-box" id="stationModalBox">
+      <button class="modal-close" onclick="closeStationModal()">✕</button>
+      <div id="stationModalContent"></div>
+    </div>
+  </div>
+
+  <!-- ══ METRICS ════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-metrics">
+    <div class="page-header"><h1>📊 Model Metrics</h1></div>
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="met-perf" onclick="switchTab('met-perf',this)">📈 Performance</button>
+      <button class="tab-btn" data-tab="met-xai" onclick="switchTab('met-xai',this);loadXAI()">🧠 Explainability (XAI)</button>
+    </div>
+    <div class="tab-pane active" id="tab-met-perf">
+      <div id="metricsContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading metrics…</p></div></div>
+    </div>
+    <div class="tab-pane" id="tab-met-xai">
+      <div id="xaiContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading feature importances…</p></div></div>
+    </div>
+  </section>
+
+  <!-- ══ ALERTS ═════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-alerts">
+    <div class="page-header">
+      <h1>🔔 Alert Centre</h1>
+      <button class="btn-secondary" onclick="exportAlerts()">⬇ Export CSV</button>
+    </div>
+    <!-- Search & filter bar -->
+    <div class="alert-filter-bar">
+      <div class="alert-search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="alert-search-input" id="alertSearchInput"
+               placeholder="Search by fault, reason, sensor value…"
+               oninput="filterAlertsBySearch()">
+        <button class="search-clear" id="searchClearBtn" onclick="clearAlertSearch()" style="display:none">✕</button>
+      </div>
+      <select class="select-input" id="alertSevSelect" onchange="filterAlertsBySearch()" style="min-width:160px">
+        <option value="">All severities</option>
+        <option value="CRITICAL">🔴 Critical</option>
+        <option value="WARNING">🟡 Warning</option>
+        <option value="INFO">🔵 Info</option>
+      </select>
+      <select class="select-input" id="alertFaultSelect" onchange="filterAlertsBySearch()" style="min-width:180px">
+        <option value="">All fault types</option>
+        <option value="overcurrent">⚡ Overcurrent</option>
+        <option value="overheating">🌡️ Overheating</option>
+        <option value="power_theft">🔓 Power Theft</option>
+        <option value="connector_failure">🔌 Connector Failure</option>
+      </select>
+      <button class="btn-ghost" onclick="clearAllAlertFilters()" style="font-size:.82rem">↺ Clear</button>
+      <span class="alert-count-badge" id="alertCountBadge"></span>
+    </div>
+    <div id="alertsContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading alerts…</p></div></div>
+  </section>
+
+  <!-- ══ REPORT ═════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-report">
+    <div class="page-header"><h1>📄 PDF Report</h1></div>
+    <div class="two-col-layout">
+      <div class="section-card">
+        <h3 class="section-title">Report Configuration</h3>
+        <div class="form-stack">
+          <div class="form-group"><label>Report Title</label><input class="text-input" id="rptTitle" value="EV Charging Station Anomaly Detection Report"></div>
+          <div class="form-group"><label>Station Name</label><input class="text-input" id="rptStation" value="Station A — SRM Vadapalani"></div>
+          <div class="form-group"><label>Prepared By</label><input class="text-input" id="rptAnalyst" value="Riyan R, Ganesh Krishna D, Surya T S"></div>
+        </div>
+        <button class="btn-primary btn-full" onclick="generatePDF()" style="margin-top:20px">⚙️ Generate & Download PDF</button>
+      </div>
+      <div class="section-card">
+        <h3 class="section-title">Report Contents</h3>
+        <ul class="report-contents">
+          <li><span class="rc-icon">📋</span><span>Executive Summary — total readings, anomaly rate, health score</span></li>
+          <li><span class="rc-icon">📊</span><span>Model Performance — LSTM+RF vs Isolation Forest</span></li>
+          <li><span class="rc-icon">⚠️</span><span>Fault Summary — count, severity, and description per fault type</span></li>
+          <li><span class="rc-icon">📈</span><span>Sensor Statistics — min, max, mean, std per sensor</span></li>
+          <li><span class="rc-icon">✅</span><span>Recommendations — severity-based action items</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SETTINGS ════════════════════════════════════════════════════════════ -->
+  <section class="page" id="page-settings">
+    <div class="page-header"><h1>⚙️ Settings</h1></div>
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="thresholds" onclick="switchTab('thresholds',this)">🎚 Thresholds</button>
+      <button class="tab-btn" data-tab="notes" onclick="switchTab('notes',this)">📝 Notes</button>
+      <button class="tab-btn" data-tab="sysinfo" onclick="switchTab('sysinfo',this)">ℹ️ System Info</button>
+    </div>
+
+    <!-- Thresholds tab -->
+    <div class="tab-pane active" id="tab-thresholds">
+      <div class="settings-layout">
+        <div class="section-card">
+          <h3 class="section-title">Fault Detection Thresholds</h3>
+          <p class="muted" style="margin-bottom:20px">These control how anomalous sensor values are labelled after the LSTM+RF detector flags a sequence.</p>
+          <div class="threshold-grid">
+
+            <div class="threshold-item">
+              <div class="threshold-header">
+                <span class="threshold-icon">⚡</span>
+                <div class="threshold-info">
+                  <span class="threshold-name">Overcurrent</span>
+                  <span class="threshold-desc">Current above threshold → CRITICAL</span>
+                </div>
+                <span class="threshold-value" id="thr-current-val">60 A</span>
+              </div>
+              <input type="range" class="slider" id="thr-current" min="40" max="120" value="60"
+                     oninput="updateThreshLabel('current',this.value,'A')">
+              <div class="slider-limits"><span>40 A</span><span>120 A</span></div>
+            </div>
+
+            <div class="threshold-item">
+              <div class="threshold-header">
+                <span class="threshold-icon">🌡️</span>
+                <div class="threshold-info">
+                  <span class="threshold-name">Overheating</span>
+                  <span class="threshold-desc">Temperature above threshold → CRITICAL</span>
+                </div>
+                <span class="threshold-value" id="thr-temp-val">65 °C</span>
+              </div>
+              <input type="range" class="slider" id="thr-temp" min="40" max="100" value="65"
+                     oninput="updateThreshLabel('temp',this.value,'°C')">
+              <div class="slider-limits"><span>40 °C</span><span>100 °C</span></div>
+            </div>
+
+            <div class="threshold-item">
+              <div class="threshold-header">
+                <span class="threshold-icon">🔓</span>
+                <div class="threshold-info">
+                  <span class="threshold-name">Power Theft</span>
+                  <span class="threshold-desc">Power above threshold → WARNING</span>
+                </div>
+                <span class="threshold-value" id="thr-power-val">32 kW</span>
+              </div>
+              <input type="range" class="slider" id="thr-power" min="20" max="60" value="32"
+                     oninput="updateThreshLabel('power',this.value,'kW')">
+              <div class="slider-limits"><span>20 kW</span><span>60 kW</span></div>
+            </div>
+
+            <div class="threshold-item">
+              <div class="threshold-header">
+                <span class="threshold-icon">🔌</span>
+                <div class="threshold-info">
+                  <span class="threshold-name">Connector Failure</span>
+                  <span class="threshold-desc">Voltage below threshold → WARNING</span>
+                </div>
+                <span class="threshold-value" id="thr-voltage-val">300 V</span>
+              </div>
+              <input type="range" class="slider" id="thr-voltage" min="100" max="380" value="300"
+                     oninput="updateThreshLabel('voltage',this.value,'V')">
+              <div class="slider-limits"><span>100 V</span><span>380 V</span></div>
+            </div>
+
+          </div>
+          <div class="btn-row" style="margin-top:24px">
+            <button class="btn-primary" onclick="saveThresholds()">💾 Save</button>
+            <button class="btn-ghost" onclick="resetThresholds()">↺ Reset defaults</button>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h3 class="section-title">LSTM Threshold Override</h3>
+          <p class="muted" style="margin-bottom:16px">Default formula: <code class="inline-code">mean(errors) + 3 × std(errors)</code><br>Override only if you need to tune sensitivity manually.</p>
+          <div class="form-group">
+            <label>Custom reconstruction error threshold</label>
+            <input type="number" class="text-input" id="lstmThreshInput" step="0.000001"
+                   placeholder="e.g. 0.000842 — leave blank for auto">
+          </div>
+          <button class="btn-primary" style="margin-top:14px" onclick="saveLSTMThresh()">Apply Override</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notes tab -->
+    <div class="tab-pane" id="tab-notes">
+      <div class="settings-layout">
+        <div class="section-card">
+          <h3 class="section-title">Add Note</h3>
+          <div class="form-group">
+            <label>Tag</label>
+            <div class="tag-picker" id="tagPicker">
+              <button class="tag-btn active" data-tag="Observation" onclick="selectTag(this)">Observation</button>
+              <button class="tag-btn" data-tag="Hypothesis" onclick="selectTag(this)">Hypothesis</button>
+              <button class="tag-btn" data-tag="Action Item" onclick="selectTag(this)">Action Item</button>
+              <button class="tag-btn" data-tag="Finding" onclick="selectTag(this)">Finding</button>
+              <button class="tag-btn" data-tag="Question" onclick="selectTag(this)">Question</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:14px">
+            <label>Note</label>
+            <textarea class="text-input" id="noteText" rows="4"
+              placeholder="Write your observation or finding…"></textarea>
+          </div>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn-primary" onclick="addNote()">➕ Add Note</button>
+            <button class="btn-ghost" onclick="exportNotes()">⬇ Export CSV</button>
+            <button class="btn-ghost" onclick="clearNotes()">🗑 Clear all</button>
+          </div>
+        </div>
+        <div>
+          <div id="notesLog"><p class="muted" style="padding:16px 0">No notes yet. Add your first observation.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- System Info tab -->
+    <div class="tab-pane" id="tab-sysinfo">
+      <div id="sysinfoContent"><div class="spinner-wrap"><div class="spinner"></div><p>Loading…</p></div></div>
+    </div>
+  </section>
+
+
+  <!-- ══ ANOMALY HISTORY TIMELINE ════════════════════════════════════════════ -->
+  <section class="page" id="page-timeline">
+    <div class="page-header">
+      <h1>📅 Anomaly History Timeline</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn-secondary" onclick="clearTimeline()">🗑 Clear</button>
+        <button class="btn-secondary" onclick="exportTimeline()">⬇ Export CSV</button>
+      </div>
+    </div>
+    <p class="muted" style="margin-bottom:20px">A chronological audit trail of every anomaly detected this session across all pages. Entries persist while the server is running.</p>
+
+    <div class="timeline-layout">
+      <!-- Stats strip -->
+      <div class="timeline-stats" id="timelineStats">
+        <div class="kpi-card"><div class="kpi-val" id="tl-total">0</div><div class="kpi-lbl">Total Events</div></div>
+        <div class="kpi-card"><div class="kpi-val" style="color:var(--red)" id="tl-crit">0</div><div class="kpi-lbl">Critical</div></div>
+        <div class="kpi-card"><div class="kpi-val" style="color:var(--yellow)" id="tl-warn">0</div><div class="kpi-lbl">Warning</div></div>
+        <div class="kpi-card"><div class="kpi-val" style="color:var(--accent2)" id="tl-faults">—</div><div class="kpi-lbl">Top Fault</div></div>
+      </div>
+
+      <!-- Filter bar -->
+      <div class="controls-bar" style="margin-bottom:16px">
+        <select class="select-input" id="tlSevFilter" onchange="renderTimeline()" style="min-width:160px">
+          <option value="">All severities</option>
+          <option value="CRITICAL">🔴 Critical</option>
+          <option value="WARNING">🟡 Warning</option>
+          <option value="INFO">🔵 Info</option>
+        </select>
+        <select class="select-input" id="tlFaultFilter" onchange="renderTimeline()" style="min-width:180px">
+          <option value="">All fault types</option>
+          <option value="overcurrent">⚡ Overcurrent</option>
+          <option value="overheating">🌡️ Overheating</option>
+          <option value="power_theft">🔓 Power Theft</option>
+          <option value="connector_failure">🔌 Connector Failure</option>
+        </select>
+        <span class="alert-count-badge" id="tlCount"></span>
+      </div>
+
+      <!-- Timeline -->
+      <div id="timelineContent">
+        <div class="timeline-empty">
+          <div style="font-size:3rem;margin-bottom:12px">📋</div>
+          <p>No anomalies recorded yet.</p>
+          <p class="muted" style="margin-top:6px">Run the Live Simulation or upload a CSV to generate events.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main><!-- end .main -->
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/main.js"></script>
+</body>
+</html>
